@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content">
+    <title>Nova Chat</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <span>Nova Chat</span>
+        <button id="reset-btn" type="button" onclick="resetChat()">Reset</button>
+    </header>
+
+    <main id="chat">
+        <div class="msg bot">Hello! How can I help you today?</div>
+    </main>
+
+    <form id="floating-bar">
+        <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off" required>
+        <button type="submit">Send</button>
+    </form>
+
+    <script>
+        const form = document.getElementById("floating-bar");
+        const input = document.getElementById("msg-input");
+        const chat = document.getElementById("chat");
+
+        function scrollToBottom() {
+            window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        }
+
+        function appendMessage(text, sender) {
+            const div = document.createElement("div");
+            div.className = `msg ${sender}`;
+            div.textContent = text;
+            chat.appendChild(div);
+            scrollToBottom();
+            return div;
+        }
+
+        async function resetChat() {
+            await fetch("/api/reset", { method: "POST" });
+            chat.innerHTML = '<div class="msg bot">Conversation cleared.</div>';
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendMessage(text, "user");
+            input.value = "";
+            const pendingDiv = appendMessage("Thinking...", "bot");
+
+            try {
+                const response = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ message: text })
+                });
+                const data = await response.json();
+                pendingDiv.textContent = data.reply || `Error: ${data.error}`;
+                scrollToBottom();
+            } catch (err) {
+                pendingDiv.textContent = "Network error: Unable to reach the server.";
+            }
+        });
+    </script>
+</body>
+</html>
+
