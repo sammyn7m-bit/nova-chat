@@ -55,7 +55,6 @@ header span {
     padding: 11px 15px;
     border-radius: 16px;
     line-height: 1.5;
-    white-space: pre-wrap;
     word-wrap: break-word;
 }
 
@@ -63,6 +62,7 @@ header span {
     background-color: #007bff;
     align-self: flex-end;
     border-bottom-right-radius: 3px;
+    white-space: pre-wrap;
 }
 
 .bot {
@@ -113,3 +113,37 @@ button[type="submit"] {
     cursor: pointer;
 }
 
+.bot p {
+    margin: 0 0 8px 0;
+}
+
+.bot p:last-child {
+    margin-bottom: 0;
+}
+
+.bot ul, .bot ol {
+    margin: 6px 0;
+    padding-left: 20px;
+}
+
+.bot pre {
+    background: #141414;
+    padding: 12px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin: 8px 0;
+    border: 1px solid #333333;
+}
+
+.bot code {
+    font-family: monospace;
+    background: rgba(255, 255, 255, 0.1);
+    padding: 2px 5px;
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+.bot pre code {
+    background: none;
+    padding: 0;
+}

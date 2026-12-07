@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content">
     <title>Nova Chat</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://jsdelivr.net"></script>
 </head>
 <body>
     <header>
@@ -60,7 +61,11 @@
                     body: JSON.stringify({ message: text })
                 });
                 const data = await response.json();
-                pendingDiv.textContent = data.reply || `Error: ${data.error}`;
+                if (data.reply) {
+                    pendingDiv.innerHTML = marked.parse(data.reply);
+                } else {
+                    pendingDiv.textContent = `Error: ${data.error}`;
+                }
                 scrollToBottom();
             } catch (err) {
                 pendingDiv.textContent = "Network error: Unable to reach the server.";
@@ -69,4 +74,3 @@
     </script>
 </body>
 </html>
-
