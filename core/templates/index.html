@@ -1,76 +1,219 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-content">
+
     <title>Nova Chat</title>
+
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <script src="https://jsdelivr.net"></script>
+
+    <!-- Markdown renderer -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+
+    <!-- HTML sanitizer -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
 </head>
+
 <body>
+
     <header>
         <span>Nova Chat</span>
-        <button id="reset-btn" type="button" onclick="resetChat()">Reset</button>
+        <button id="reset-btn" type="button">Reset</button>
     </header>
 
     <main id="chat">
-        <div class="msg bot">Hello! How can I help you today?</div>
+        <div class="msg bot">
+            Hello! How can I help you today?
+        </div>
     </main>
 
     <form id="floating-bar">
-        <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off" required>
-        <button type="submit">Send</button>
+        <input
+            type="text"
+            id="msg-input"
+            placeholder="Type a message..."
+            autocomplete="off"
+            required
+        >
+
+        <button type="submit" id="send-btn">
+            Send
+        </button>
     </form>
 
     <script>
         const form = document.getElementById("floating-bar");
         const input = document.getElementById("msg-input");
         const chat = document.getElementById("chat");
+        const resetBtn = document.getElementById("reset-btn");
+        const sendBtn = document.getElementById("send-btn");
 
-        function scrollToBottom() {
-            window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        // Check required libraries
+        if (typeof marked === "undefined") {
+            console.error("Marked.js failed to load.");
         }
 
-        function appendMessage(text, sender) {
+        if (typeof DOMPurify === "undefined") {
+            console.error("DOMPurify failed to load.");
+        }
+
+        // Scroll to the latest message
+        function scrollToBottom() {
+            window.scrollTo({
+                top: document.body.scrollHeight,
+                behavior: "smooth"
+            });
+        }
+
+        // Render Markdown safely
+        function renderMarkdown(element, content) {
+            if (
+                typeof marked === "undefined" ||
+                typeof DOMPurify === "undefined"
+            ) {
+                element.textContent = content;
+                return;
+            }
+
+            const html = marked.parse(content);
+
+            element.innerHTML = DOMPurify.sanitize(html);
+        }
+
+        // Add a message to the chat
+        function appendMessage(content, sender) {
             const div = document.createElement("div");
+
             div.className = `msg ${sender}`;
-            div.textContent = text;
+
+            if (sender === "bot") {
+                renderMarkdown(div, content);
+            } else {
+                div.textContent = content;
+            }
+
             chat.appendChild(div);
+
             scrollToBottom();
+
             return div;
         }
 
-        async function resetChat() {
-            await fetch("/api/reset", { method: "POST" });
-            chat.innerHTML = '<div class="msg bot">Conversation cleared.</div>';
-        }
+        // Send message to Flask
+        form.addEventListener("submit", async function(event) {
+            event.preventDefault();
 
-        form.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            const text = input.value.trim();
-            if (!text) return;
+            console.log("Submit event triggered");
 
-            appendMessage(text, "user");
+            const message = input.value.trim();
+
+            if (!message) {
+                return;
+            }
+
+            // Prevent multiple submissions
+            sendBtn.disabled = true;
+            sendBtn.textContent = "Sending...";
+
+            // Display user message
+            appendMessage(message, "user");
+
             input.value = "";
-            const pendingDiv = appendMessage("Thinking...", "bot");
+
+            // Display loading message
+            const pendingDiv = document.createElement("div");
+
+            pendingDiv.className = "msg bot";
+            pendingDiv.textContent = "Thinking...";
+
+            chat.appendChild(pendingDiv);
+
+            scrollToBottom();
 
             try {
+                console.log("Sending request to Flask...");
+
                 const response = await fetch("/api/chat", {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ message: text })
+
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+
+                    body: JSON.stringify({
+                        message: message
+                    })
                 });
+
                 const data = await response.json();
-                if (data.reply) {
-                    pendingDiv.innerHTML = marked.parse(data.reply);
-                } else {
-                    pendingDiv.textContent = `Error: ${data.error}`;
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.error || `Server error: ${response.status}`
+                    );
                 }
+
+                if (!data.reply) {
+                    throw new Error("No response received from AI.");
+                }
+
+                // Render AI response
+                renderMarkdown(pendingDiv, data.reply);
+
+                console.log("AI response received successfully.");
+
+            } catch (error) {
+                console.error("Chat error:", error);
+
+                pendingDiv.textContent =
+                    "Error: " + error.message;
+
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.textContent = "Send";
+
+                input.focus();
+
                 scrollToBottom();
-            } catch (err) {
-                pendingDiv.textContent = "Network error: Unable to reach the server.";
             }
         });
+
+        // Reset conversation
+        resetBtn.addEventListener("click", async function() {
+            resetBtn.disabled = true;
+
+            try {
+                const response = await fetch("/api/reset", {
+                    method: "POST"
+                });
+
+                if (!response.ok) {
+                    throw new Error("Unable to reset conversation.");
+                }
+
+                chat.innerHTML = "";
+
+                appendMessage(
+                    "Hello! How can I help you today?",
+                    "bot"
+                );
+
+                console.log("Conversation reset.");
+
+            } catch (error) {
+                console.error("Reset error:", error);
+
+                alert(error.message);
+
+            } finally {
+                resetBtn.disabled = false;
+            }
+        });
+
     </script>
+
 </body>
 </html>
+
